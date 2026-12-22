@@ -76,9 +76,12 @@ final class const ColorPreset({
 }
 
 final class Button({
-  required final ColorPreset color,
-  required final String description,
+  required this.color,
+  required this.description,
 }) {
+  ColorPreset color;
+  String description;
+
   static Button fromJson(Map input) {
     return .new(color: .fromJson(input["color"]), description: input["description"]);
   }
@@ -93,9 +96,11 @@ final class Button({
 
 final class FullPicture({
   required this.dark,
+  required this.groupSize,
   required final List<Button> buttons,
 }) {
   bool dark;
+  int groupSize;
 
   static const double radius = 80;
   static const double innerSpacing = 10;
@@ -103,11 +108,10 @@ final class FullPicture({
   static const double width = 160;
   static const double minHeight = 160;
 
-  static const int groupSize = 3;
-
   static FullPicture fromJson(Map input) {
     return .new(
       dark: input["dark"],
+      groupSize: input["groupSize"],
       buttons: (input["buttons"] as List).mapToList((x) => .fromJson(x)),
     );
   }
@@ -115,6 +119,7 @@ final class FullPicture({
   Map<String, Object?> toJson() {
     return {
       "dark": dark,
+      "groupSize": groupSize,
       "buttons": buttons.mapToList((x) => x.toJson()),
     };
   }
@@ -206,13 +211,15 @@ class _HomePageState extends State<HomePage> {
 
   final headingController = TextEditingController();
   final descController = TextEditingController();
+  final groupSizeController = TextEditingController();
 
   final key = GlobalKey();
   final form = FormKey();
 
   @override
   void initState() {
-    picture = tryCatch(() => .fromJson(jsonDecode(prefs.getString("current")!))) ?? .new(buttons: [], dark: false);
+    picture = tryCatch(() => .fromJson(jsonDecode(prefs.getString("current")!))) ?? .new(buttons: [], dark: false, groupSize: 3);
+    groupSizeController.text = picture.groupSize.toString();
     super.initState();
   }
 
@@ -272,6 +279,9 @@ class _HomePageState extends State<HomePage> {
               children: [
                 TextField(
                   controller: headingController,
+                  decoration: .new(
+                    labelText: "Heading",
+                  ),
                   onChanged: (_) {
                     setState(() {});
                   },
@@ -282,20 +292,12 @@ class _HomePageState extends State<HomePage> {
                   child: Row(
                     children: [
                       IntrinsicWidth(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: ColorPreset.options[currentPreset],
-                          decoration: .new(labelText: "Color"),
-                          items: ColorPreset.options.mapToList((k, v) {
-                            return .new(child: Text(v), value: v);
-                          }),
+                        child: ColorDropdown(
+                          currentPreset: currentPreset,
                           onChanged: (x) {
                             setState(() {
-                              currentPreset = ColorPreset.options.entries.firstWhere((y) => y.value == x).key;
+                              currentPreset = x;
                             });
-                          },
-                          validator: (x) {
-                            if (x == null) return "Select a color";
-                            return null;
                           },
                         ),
                       ),
@@ -320,18 +322,19 @@ class _HomePageState extends State<HomePage> {
                   physics: NeverScrollableScrollPhysics(),
                   itemCount: picture.buttons.length,
                   itemBuilder: (context, i) {
-                    const double circleSize = 24;
                     final button = picture.buttons[i];
 
                     return ListTile(
                       key: ObjectKey(button),
                       title: SelectableText(button.description),
-                      leading: Container(
-                        width: circleSize,
-                        height: circleSize,
-                        decoration: BoxDecoration(
-                          color: button.color.color,
-                          shape: .circle,
+                      leading: IntrinsicWidth(
+                        child: ColorDropdown(
+                          currentPreset: button.color,
+                          onChanged: (x) {
+                            setState(() {
+                              button.color = x;
+                            });
+                          },
                         ),
                       ),
                       trailing: Row(
@@ -363,11 +366,70 @@ class _HomePageState extends State<HomePage> {
                   textColor: picture.dark ? Colors.white : Colors.black,
                   backgroundColor: picture.dark ? Color.fromARGB(255, 36, 36, 36) : Colors.white,
                 ),
+                SizedBox(
+                  width: 100,
+                  child: TextField(
+                    controller: groupSizeController,
+                    decoration: .new(
+                      labelText: "Row Size",
+                    ),
+                    onChanged: (x) {
+                      final value = int.tryParse(x);
+                      if (value == null || value > ColorPreset.options.length) return;
+
+                      setState(() {
+                        picture.groupSize = value;
+                      });
+                    },
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class ColorDropdown extends StatelessWidget {
+  static const double circleRadius = 24;
+  static const double spacing = 10;
+
+  final ColorPreset currentPreset;
+  final void Function(ColorPreset option)? onChanged;
+
+  const new({super.key, required this.currentPreset, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      initialValue: ColorPreset.options[currentPreset],
+      decoration: .new(labelText: "Color"),
+      items: ColorPreset.options.mapToList((k, v) {
+        return .new(child: Row(
+          mainAxisSize: .min,
+          spacing: spacing,
+          children: [
+            Container(
+              width: circleRadius,
+              height: circleRadius,
+              decoration: BoxDecoration(
+                color: k.color,
+                shape: .circle,
+              ),
+            ),
+            Text(v),
+          ],
+        ), value: v);
+      }),
+      onChanged: (x) {
+        onChanged?.call(ColorPreset.options.entries.firstWhere((y) => y.value == x).key);
+      },
+      validator: (x) {
+        if (x == null) return "Select a color";
+        return null;
+      },
     );
   }
 }
