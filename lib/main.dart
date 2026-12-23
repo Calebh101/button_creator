@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:button_list/util.dart';
 import 'package:flutter/material.dart';
@@ -9,70 +10,49 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 late final SharedPreferences prefs;
 
-final class const ColorPreset({
-  required final Color color,
-}) {
-  static ColorPreset fromJson(Map input) {
-    return .new(color: .fromARGB(
-      input["a"],
-      input["r"],
-      input["g"],
-      input["b"],
-    ));
+enum PictureMode {
+  buttons(1, "Buttons"),
+  pills(2, "Pills"),
+  ;
+
+  final String name;
+  final int id;
+
+  const new(this.id, this.name);
+}
+
+enum ColorPreset {
+  red(1, "Red", Colors.red),
+  pink(2, "Pink", Colors.pink),
+  purple(3, "Purple", Colors.purple),
+  deepPurple(4, "Deep Purple", Colors.deepPurple),
+  indigo(5, "Indigo", Colors.indigo),
+  blue(6, "Blue", Colors.blue),
+  lightBlue(7, "Light Blue", Colors.lightBlue),
+  cyan(8, "Cyan", Colors.cyan),
+  teal(9, "Teal", Colors.teal),
+  green(10, "Green", Colors.green),
+  lightGreen(11, "Light Green", Colors.lightGreen),
+  lime(12, "Lime", Colors.lime),
+  yellow(13, "Yellow", Colors.yellow),
+  amber(14, "Amber", Colors.amber),
+  orange(15, "Orange", Colors.orange),
+  deepOrange(16, "Deep Orange", Colors.deepOrange),
+  brown(17, "Brown", Colors.brown),
+  grey(18, "Grey", Colors.grey),
+  blueGrey(19, "Blue Grey", Colors.blueGrey),
+  black(20, "Black", Colors.black),
+  ;
+
+  final int id;
+  final String name;
+  final Color color;
+
+  const new(this.id, this.name, this.color);
+
+  static ColorPreset lookup(int id) {
+    return values.firstWhere((x) => x.id == id);
   }
-
-  Map<String, Object?> toJson() {
-    return {
-      "a": color.a,
-      "r": color.r,
-      "g": color.g,
-      "b": color.b,
-    };
-  }
-
-  static const ColorPreset red = .new(color: Colors.red);
-  static const ColorPreset pink = .new(color: Colors.pink);
-  static const ColorPreset purple = .new(color: Colors.purple);
-  static const ColorPreset deepPurple = .new(color: Colors.deepPurple);
-  static const ColorPreset indigo = .new(color: Colors.indigo);
-  static const ColorPreset blue = .new(color: Colors.blue);
-  static const ColorPreset lightBlue = .new(color: Colors.lightBlue);
-  static const ColorPreset cyan = .new(color: Colors.cyan);
-  static const ColorPreset teal = .new(color: Colors.teal);
-  static const ColorPreset green = .new(color: Colors.green);
-  static const ColorPreset lightGreen = .new(color: Colors.lightGreen);
-  static const ColorPreset lime = .new(color: Colors.lime);
-  static const ColorPreset yellow = .new(color: Colors.yellow);
-  static const ColorPreset amber = .new(color: Colors.amber);
-  static const ColorPreset orange = .new(color: Colors.orange);
-  static const ColorPreset deepOrange = .new(color: Colors.deepOrange);
-  static const ColorPreset brown = .new(color: Colors.brown);
-  static const ColorPreset grey = .new(color: Colors.grey);
-  static const ColorPreset blueGrey = .new(color: Colors.blueGrey);
-  static const ColorPreset black = .new(color: Colors.black);
-
-  static const Map<ColorPreset, String> options = {
-    .red: "Red",
-    .pink: "Pink",
-    .purple: "Purple",
-    .deepPurple: "Deep Purple",
-    .indigo: "Indigo",
-    .blue: "Blue",
-    .lightBlue: "Light Blue",
-    .cyan: "Cyan",
-    .teal: "Teal",
-    .green: "Green",
-    .lightGreen: "Light Green",
-    .lime: "Lime",
-    .yellow: "Yellow",
-    .amber: "Amber",
-    .orange: "Orange",
-    .deepOrange: "Deep Orange",
-    .brown: "Brown",
-    .grey: "Grey",
-    .blueGrey: "Blue Grey",
-    .black: "Black",
-  };
 }
 
 final class Button({
@@ -83,12 +63,12 @@ final class Button({
   String description;
 
   static Button fromJson(Map input) {
-    return .new(color: .fromJson(input["color"]), description: input["description"]);
+    return .new(color: .lookup(input["color"]), description: input["description"]);
   }
 
   Map<String, Object?> toJson() {
     return {
-      "color": color.toJson(),
+      "color": color.id,
       "description": description,
     };
   }
@@ -96,22 +76,30 @@ final class Button({
 
 final class FullPicture({
   required this.dark,
+  required this.mode,
   required this.groupSize,
+  required this.heading,
   required final List<Button> buttons,
 }) {
-  bool dark;
-  int groupSize;
+  static const double innerSpacing = 10;
+  static const double verticalSpacing = 24;
+  static const double outerPadding = 24;
+  static const double fontSize = 24;
 
   static const double radius = 80;
-  static const double innerSpacing = 10;
-
   static const double width = 160;
-  static const double minHeight = 160;
+
+  bool dark;
+  PictureMode mode;
+  int groupSize;
+  String? heading;
 
   static FullPicture fromJson(Map input) {
     return .new(
       dark: input["dark"],
+      mode: .values.firstWhere((x) => x.id == input["mode"]),
       groupSize: input["groupSize"],
+      heading: input["heading"],
       buttons: (input["buttons"] as List).mapToList((x) => .fromJson(x)),
     );
   }
@@ -119,58 +107,61 @@ final class FullPicture({
   Map<String, Object?> toJson() {
     return {
       "dark": dark,
+      "mode": mode.id,
       "groupSize": groupSize,
+      "heading": heading,
       "buttons": buttons.mapToList((x) => x.toJson()),
     };
   }
 
-  Widget build({required double size, GlobalKey? key, Color? textColor, Color? backgroundColor, String? heading}) {
+  Widget build({required double size, GlobalKey? key, Color? textColor, Color? backgroundColor}) {
     return RepaintBoundary(
       key: key,
       child: Container(
         decoration: BoxDecoration(
           color: backgroundColor,
         ),
-        padding: .all(24),
+        padding: .all(outerPadding),
         child: Column(
           mainAxisSize: .min,
+          spacing: verticalSpacing,
           children: [
-            if (heading != null) Text(heading).fontSize(24 * size).color(textColor),
-            Column(
-              mainAxisSize: .min,
-              children: buttons.chunk(groupSize).mapToList((group) {
-                return Row(
-                  mainAxisAlignment: .center,
-                  mainAxisSize: .min,
-                  children: group.mapToList((button) {
-                    return ConstrainedBox(
-                      constraints: .new(
-                        minWidth: width,
-                        maxWidth: width,
-                        minHeight: minHeight,
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: .min,
-                          spacing: innerSpacing,
-                          children: [
-                            Container(
-                              width: radius * size,
-                              height: radius * size,
-                              decoration: BoxDecoration(
-                                color: button.color.color,
-                                shape: .circle,
-                              ),
+            if (heading != null) Text(heading!).fontSize(fontSize * size).color(textColor),
+            ...buttons.chunk(groupSize).mapToList((group) {
+              return Row(
+                mainAxisSize: .min,
+                crossAxisAlignment: .start,
+                children: group.mapToList((button) {
+                  return ConstrainedBox(
+                    constraints: .new(
+                      minWidth: width,
+                      maxWidth: width,
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: .min,
+                        spacing: innerSpacing,
+                        children: [
+                          switch (mode) {
+                            .buttons => ButtonLookingThing(
+                              radius: radius * size,
+                              color: button.color.color,
+                              secondaryColor: textColor,
                             ),
-                            SelectableText(button.description, textAlign: .center).color(textColor),
-                          ],
-                        ),
+                            .pills => PillLookingThing(
+                              length: radius * size,
+                              color: button.color.color,
+                              secondaryColor: textColor,
+                            ),
+                          },
+                          SelectableText(button.description, textAlign: .center).color(textColor),
+                        ],
                       ),
-                    );
-                  }),
-                );
-              }),
-            ),
+                    ),
+                  );
+                }),
+              );
+            }),
           ],
         ),
       ),
@@ -218,8 +209,17 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void initState() {
-    picture = tryCatch(() => .fromJson(jsonDecode(prefs.getString("current")!))) ?? .new(buttons: [], dark: false, groupSize: 3);
+    picture = tryCatch(() => .fromJson(jsonDecode(prefs.getString("current")!))) ?? .new(
+      buttons: [],
+      heading: null,
+      dark: false,
+      groupSize: 3,
+      mode: .buttons,
+    );
+
     groupSizeController.text = picture.groupSize.toString();
+    headingController.text = picture.heading ?? "";
+
     super.initState();
   }
 
@@ -229,7 +229,14 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       picture.buttons.add(.new(color: currentPreset, description: descController.text));
       descController.text = "";
+      edited();
     });
+  }
+
+  void edited() {
+    final data = jsonEncode(picture.toJson());
+    prefs.setString("current", data);
+    debugPrint("Saved ${data.length} bytes!");
   }
 
   @override
@@ -241,6 +248,7 @@ class _HomePageState extends State<HomePage> {
           IconButton(onPressed: () {
             setState(() {
               picture.dark = !picture.dark;
+              edited();
             });
           }, icon: Icon(picture.dark ? Icons.wb_sunny_rounded : Icons.nightlight)),
           if (picture.buttons.isNotEmpty)
@@ -279,14 +287,20 @@ class _HomePageState extends State<HomePage> {
               children: [
                 TextField(
                   controller: headingController,
+                  maxLines: null,
                   decoration: .new(
                     labelText: "Heading",
                   ),
-                  onChanged: (_) {
-                    setState(() {});
+                  onChanged: (x) {
+                    final value = x.nullIfEmptyTrimmed;
+
+                    setState(() {
+                      picture.heading = value;
+                      edited();
+                    });
                   },
                 ),
-                if (picture.buttons.length < ColorPreset.options.length)
+                if (picture.buttons.length < ColorPreset.values.length)
                 Form(
                   key: form,
                   child: Row(
@@ -312,7 +326,7 @@ class _HomePageState extends State<HomePage> {
                           onFieldSubmitted: (_) => submit(),
                         ),
                       ),
-                      IconButton(onPressed: submit, icon: Icon(Icons.add)),
+                      IconButton(onPressed: submit, icon: Icon(Icons.send)),
                     ],
                   ),
                 ),
@@ -326,13 +340,29 @@ class _HomePageState extends State<HomePage> {
 
                     return ListTile(
                       key: ObjectKey(button),
-                      title: SelectableText(button.description),
+                      title: Row(
+                        children: [
+                          Text(button.description, softWrap: true),
+                          IconButton(onPressed: () async {
+                            final result = await showDialog<String>(context: context, builder: (context) {
+                              return ButtonDescDialog(button: button);
+                            });
+
+                            if (result == null || !context.mounted) return;
+
+                            setState(() {
+                              button.description = result;
+                            });
+                          }, icon: Icon(Icons.edit)),
+                        ],
+                      ),
                       leading: IntrinsicWidth(
                         child: ColorDropdown(
                           currentPreset: button.color,
                           onChanged: (x) {
                             setState(() {
                               button.color = x;
+                              edited();
                             });
                           },
                         ),
@@ -343,6 +373,7 @@ class _HomePageState extends State<HomePage> {
                           IconButton(onPressed: () {
                             setState(() {
                               picture.buttons.removeAt(i);
+                              edited();
                             });
                           }, icon: Icon(Icons.delete), color: Colors.red),
                           ReorderableDragStartListener(
@@ -356,38 +387,118 @@ class _HomePageState extends State<HomePage> {
                   onReorderItem: (oldI, newI) {
                     setState(() {
                       picture.buttons.insert(newI, picture.buttons.removeAt(oldI));
+                      edited();
                     });
                   },
+                ),
+                Row(
+                  mainAxisSize: .min,
+                  spacing: 12,
+                  children: [
+                    IntrinsicWidth(
+                      child: DropdownButton<int>(value: picture.mode.id, items: PictureMode.values.mapToList((mode) {
+                        return .new(child: Text(mode.name), value: mode.id);
+                      }), onChanged: (id) {
+                        if (id == null) return;
+
+                        setState(() {
+                          picture.mode = .values.firstWhere((x) => x.id == id);
+                        });
+                      }),
+                    ),
+                    24.horiz(),
+                    IconButton(
+                      onPressed: picture.groupSize > 1 ? () {
+                        setState(() {
+                          picture.groupSize--;
+                          groupSizeController.text = picture.groupSize.toString();
+                          edited();
+                        });
+                      } : null,
+                      icon: Icon(Icons.arrow_downward),
+                    ),
+                    SizedBox(
+                      width: 100,
+                      child: TextField(
+                        controller: groupSizeController,
+                        decoration: .new(
+                          labelText: "Row Size",
+                        ),
+                        onChanged: (x) {
+                          final value = int.tryParse(x);
+                          if (value == null || value > ColorPreset.values.length) return;
+
+                          setState(() {
+                            picture.groupSize = value;
+                            edited();
+                          });
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: picture.groupSize < ColorPreset.values.length ? () {
+                        setState(() {
+                          picture.groupSize++;
+                          groupSizeController.text = picture.groupSize.toString();
+                          edited();
+                        });
+                      } : null,
+                      icon: Icon(Icons.arrow_upward),
+                    ),
+                  ],
                 ),
                 picture.build(
                   size: 1,
                   key: key,
-                  heading: headingController.text.nullIfEmptyTrimmed,
                   textColor: picture.dark ? Colors.white : Colors.black,
                   backgroundColor: picture.dark ? Color.fromARGB(255, 36, 36, 36) : Colors.white,
-                ),
-                SizedBox(
-                  width: 100,
-                  child: TextField(
-                    controller: groupSizeController,
-                    decoration: .new(
-                      labelText: "Row Size",
-                    ),
-                    onChanged: (x) {
-                      final value = int.tryParse(x);
-                      if (value == null || value > ColorPreset.options.length) return;
-
-                      setState(() {
-                        picture.groupSize = value;
-                      });
-                    },
-                  ),
                 ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class ButtonDescDialog extends StatefulWidget {
+  final Button button;
+  const new({super.key, required this.button});
+
+  @override
+  State<ButtonDescDialog> createState() => _ButtonDescDialogState();
+}
+
+class _ButtonDescDialogState extends State<ButtonDescDialog> {
+  final TextEditingController controller = .new();
+
+  Button get button => widget.button;
+
+  @override
+  void initState() {
+    controller.text = button.description;
+    super.initState();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text("Edit ${button.color.name} Button"),
+      content: TextFormField(
+        controller: controller,
+        onChanged: (_) {
+          setState(() {});
+        },
+      ),
+      actions: [
+        TextButton(onPressed: () {
+          context.navigator.pop();
+        }, child: Text("Cancel")),
+        TextButton(onPressed: controller.text.isNotEmpty ? () {
+          context.navigator.pop(controller.text);
+        } : null, child: Text("OK")),
+      ],
     );
   }
 }
@@ -403,10 +514,10 @@ class ColorDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      initialValue: ColorPreset.options[currentPreset],
+    return DropdownButtonFormField<int>(
+      initialValue: currentPreset.id,
       decoration: .new(labelText: "Color"),
-      items: ColorPreset.options.mapToList((k, v) {
+      items: ColorPreset.values.mapToList((preset) {
         return .new(child: Row(
           mainAxisSize: .min,
           spacing: spacing,
@@ -415,21 +526,80 @@ class ColorDropdown extends StatelessWidget {
               width: circleRadius,
               height: circleRadius,
               decoration: BoxDecoration(
-                color: k.color,
+                color: preset.color,
                 shape: .circle,
               ),
             ),
-            Text(v),
+            Text(preset.name),
           ],
-        ), value: v);
+        ), value: preset.id);
       }),
       onChanged: (x) {
-        onChanged?.call(ColorPreset.options.entries.firstWhere((y) => y.value == x).key);
+        if (x == null) return;
+        onChanged?.call(.lookup(x));
       },
       validator: (x) {
         if (x == null) return "Select a color";
         return null;
       },
+    );
+  }
+}
+
+class ButtonLookingThing extends StatelessWidget {
+  final double radius;
+  final Color? color;
+  final Color? secondaryColor;
+
+  const new({super.key, required this.radius, this.color, this.secondaryColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: radius,
+      height: radius,
+      decoration: BoxDecoration(
+        color: color,
+        shape: .circle,
+        boxShadow: secondaryColor == null ? null : [
+          BoxShadow(
+            color: secondaryColor!,
+            offset: Offset(0, 3),
+            blurRadius: 2,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PillLookingThing extends StatelessWidget {
+  final double length;
+  final double ratio;
+  final Color? color;
+  final Color? secondaryColor;
+
+  const new({super.key, required this.length, this.ratio = 0.5, this.color, this.secondaryColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: pi / 6,
+      child: Container(
+        width: length * ratio,
+        height: length,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: .circular(length * 0.3),
+          boxShadow: secondaryColor == null ? null : [
+            BoxShadow(
+              color: secondaryColor!,
+              offset: Offset(0, 3),
+              blurRadius: 2,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
