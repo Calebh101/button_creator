@@ -340,21 +340,24 @@ class _HomePageState extends State<HomePage> {
 
                     return ListTile(
                       key: ObjectKey(button),
-                      title: Row(
-                        children: [
-                          Text(button.description, softWrap: true),
-                          IconButton(onPressed: () async {
-                            final result = await showDialog<String>(context: context, builder: (context) {
-                              return ButtonDescDialog(button: button);
-                            });
+                      title: SingleChildScrollView(
+                        scrollDirection: .horizontal,
+                        child: Row(
+                          children: [
+                            Text(button.description, softWrap: true),
+                            IconButton(onPressed: () async {
+                              final result = await showDialog<String>(context: context, builder: (context) {
+                                return ButtonDescDialog(button: button);
+                              });
 
-                            if (result == null || !context.mounted) return;
+                              if (result == null || !context.mounted) return;
 
-                            setState(() {
-                              button.description = result;
-                            });
-                          }, icon: Icon(Icons.edit)),
-                        ],
+                              setState(() {
+                                button.description = result;
+                              });
+                            }, icon: Icon(Icons.edit)),
+                          ],
+                        ),
                       ),
                       leading: IntrinsicWidth(
                         child: ColorDropdown(
